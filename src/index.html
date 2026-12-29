@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sofa Rave</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <main id="start">
+    <h1>Sofa Rave</h1>
+    <button id="listen">Listen to this PC</button>
+    <button id="open">Open a file</button>
+    <p id="message" role="status"></p>
+    <input id="file" type="file" accept="audio/*" hidden>
+  </main>
+  <div id="restart" hidden>
+    <p>Lost the audio after a device change.</p>
+    <button id="restart-button">Restart</button>
+  </div>
+  <pre id="overlay" hidden></pre>
+</body>
+</html>

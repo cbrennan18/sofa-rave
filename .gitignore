@@ -1,0 +1,7 @@
+design/
+node_modules/
+dist/
+out/
+release/
+.DS_Store
+.claude/settings.local.json

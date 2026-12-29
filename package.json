@@ -1,0 +1,40 @@
+{
+  "name": "sofa-rave",
+  "productName": "Sofa Rave",
+  "version": "0.1.0",
+  "description": "Offline music visualiser for a Windows media PC",
+  "author": "Sofa Rave",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "electron .",
+    "test": "node --test"
+  },
+  "build": {
+    "appId": "com.sofarave.app",
+    "files": [
+      "src/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": "x64"
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "SofaRave-${version}.exe",
+      "unpackDirName": "SofaRave"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}
