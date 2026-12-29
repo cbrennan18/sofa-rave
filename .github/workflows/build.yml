@@ -18,9 +18,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npx electron-builder --win dir --x64 --publish never
+      - run: npx electron-builder --win portable --x64 --publish never
       - uses: actions/upload-artifact@v7
         with:
           name: SofaRave-windows
-          path: release/win-unpacked
+          path: release/SofaRave-*.exe
           if-no-files-found: error
