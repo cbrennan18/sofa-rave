@@ -21,10 +21,9 @@ test('allows DevTools only when unpackaged', () => {
   assert.equal(isAllowedUrl('https://example.com/', { packaged: false }), false);
 });
 
-test('grants only screen capture and fullscreen', () => {
+test('grants only screen capture', () => {
   assert.equal(isAllowedPermission('display-capture'), true);
-  assert.equal(isAllowedPermission('fullscreen'), true);
-  for (const p of ['media', 'geolocation', 'notifications', 'openExternal', 'usb']) {
+  for (const p of ['fullscreen', 'media', 'geolocation', 'notifications', 'openExternal', 'usb']) {
     assert.equal(isAllowedPermission(p), false, p);
   }
 });

@@ -1,6 +1,6 @@
 // Turns raw analyser data into the values the visuals draw. No browser APIs, so it is testable.
 
-const SILENCE_RMS = 0.001; // about -60 dBFS
+export const SILENCE_RMS = 0.001; // about -60 dBFS
 const PEAK_HALF_LIFE = 8; // seconds
 const LEVEL_FLOOR = 0.01; // never normalise against less than this, so noise stays small
 const BAND_FLOOR = 0.003; // the same for FFT magnitudes, which run lower than samples
@@ -24,6 +24,10 @@ export function bandRanges(count, sampleRate, fftSize, minHz = 30, maxHz = 16000
 export function smooth(previous, target, dt, attack = 0.02, decay = 0.25) {
   const tau = target > previous ? attack : decay;
   return previous + (target - previous) * (1 - Math.exp(-dt / tau));
+}
+
+export function rms(waveform) {
+  return Math.sqrt(waveform.reduce((sum, v) => sum + v * v, 0) / waveform.length);
 }
 
 export function rollingPeak(peak, value, dt, floor) {
@@ -54,8 +58,8 @@ export function createAnalysis({ bandCount = 48, sampleRate, fftSize }) {
 
   // spectrumDb: dB per FFT bin. waveform: samples from -1 to 1. dt: seconds.
   return function update(spectrumDb, waveform, dt) {
-    const rms = Math.sqrt(waveform.reduce((sum, v) => sum + v * v, 0) / waveform.length);
-    const silent = rms < SILENCE_RMS;
+    const loudness = rms(waveform);
+    const silent = loudness < SILENCE_RMS;
 
     ranges.forEach(({ start, end, centreHz }, i) => {
       let max = 0;
@@ -66,9 +70,9 @@ export function createAnalysis({ bandCount = 48, sampleRate, fftSize }) {
     });
 
     bandPeak = rollingPeak(bandPeak, Math.max(...raw), dt, BAND_FLOOR);
-    levelPeak = rollingPeak(levelPeak, rms, dt, LEVEL_FLOOR);
+    levelPeak = rollingPeak(levelPeak, loudness, dt, LEVEL_FLOOR);
     for (let i = 0; i < bandCount; i++) bands[i] = smooth(bands[i], raw[i] / bandPeak, dt);
-    level = smooth(level, silent ? 0 : rms / levelPeak, dt);
+    level = smooth(level, silent ? 0 : loudness / levelPeak, dt);
 
     const now = {};
     for (const [name, members] of Object.entries(groups)) {

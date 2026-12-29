@@ -32,6 +32,7 @@ Pin exact versions and commit the lockfile.
 
 - `npm run dev`: run on the Mac
 - `npm test`: unit tests
+- `npm run dev -- --tv`: TV mode. `SOFA_SILENCE_SECONDS=20` shortens the silence fade
 
 ## Git
 

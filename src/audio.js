@@ -1,5 +1,5 @@
 // The one audio module for both modes. Audio is analysed and discarded.
-import { createAnalysis } from './analysis.js';
+import { createAnalysis, rms, SILENCE_RMS } from './analysis.js';
 
 const FFT_SIZE = 2048; // about 43 ms of audio; longer looks laggy
 const SAMPLE_COUNT = 1024; // what Butterchurn takes, for each of mixed, left and right
@@ -83,7 +83,12 @@ export async function startLoopback(onEnded) {
     video: true,
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   });
-  // The video is never used. Disabled, not stopped: stopping it may end the audio.
+  // The video is never used, so ask for as little of it as possible. If that is refused
+  // it stays as it is.
+  await Promise.all(stream.getVideoTracks().map((video) => video
+    .applyConstraints({ frameRate: { max: 1 }, width: { max: 2 }, height: { max: 2 } })
+    .catch(() => {})));
+  // Disabled, not stopped: stopping it may end the audio.
   stream.getVideoTracks().forEach((track) => (track.enabled = false));
   const [track] = stream.getAudioTracks();
   if (!track) {
@@ -96,7 +101,7 @@ export async function startLoopback(onEnded) {
   const source = graph.context.createMediaStreamSource(new MediaStream([track]));
   source.connect(graph.analyser);
   source.connect(graph.tap.input);
-  track.addEventListener('ended', onEnded);
+  track.addEventListener('ended', () => onEnded('capture ended'));
   current = { ...graph, mode: 'loopback', stream };
 }
 
@@ -116,6 +121,13 @@ export function read(dt) {
   return current.update(current.spectrum, current.waveform, dt);
 }
 
+// Nothing to hear right now. Separate from read(), so it works while nothing is drawn.
+export function isSilent() {
+  if (!current) return true;
+  current.analyser.getFloatTimeDomainData(current.waveform);
+  return rms(current.waveform) < SILENCE_RMS;
+}
+
 export function samples() {
   Object.values(sampleBuffers).forEach((buffer, i) => {
     if (current) current.tap.taps[i].getByteTimeDomainData(buffer);
@@ -126,6 +138,10 @@ export function samples() {
 
 export function describeTracks() {
   return current?.stream?.getTracks()
-    .map((t) => `${t.kind}: ${t.readyState}${t.enabled ? '' : ' (disabled)'}`)
+    .map((t) => {
+      const { width, frameRate } = t.getSettings();
+      const size = t.kind === 'video' ? ` ${width}px ${Math.round(frameRate)}fps` : '';
+      return `${t.kind}: ${t.readyState}${t.enabled ? '' : ' (disabled)'}${size}`;
+    })
     .join(', ') ?? '';
 }

@@ -14,8 +14,7 @@ export const CSP = [
 
 const ALLOWED_SCHEMES = new Set(['app:', 'blob:', 'data:']);
 
-// HTML fullscreen (F and double-click) is itself a permission in Electron.
-const ALLOWED_PERMISSIONS = new Set(['display-capture', 'fullscreen']);
+const ALLOWED_PERMISSIONS = new Set(['display-capture']);
 
 export function isAllowedUrl(url, { packaged }) {
   let protocol;

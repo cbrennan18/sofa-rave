@@ -1,8 +1,10 @@
 import * as audio from './audio.js';
+import { createIdle, createSlowest } from './idle.js';
 import { createRibbons } from './visuals/ribbons.js';
 
 const $ = (id) => document.getElementById(id);
 const isWindows = navigator.userAgent.includes('Windows');
+const { tv } = window.sofa;
 
 function showPlaying() {
   $('start').hidden = true;
@@ -26,7 +28,7 @@ async function openFile(file) {
   }
 }
 
-const requestRestart = () => window.sofa.requestRestart();
+const requestRestart = (reason) => window.sofa.requestRestart(reason);
 
 async function listen() {
   try {
@@ -37,23 +39,28 @@ async function listen() {
   }
 }
 
-// Called by the main process, which supplies the user gesture capture needs.
+// Called by the main process, which supplies the user gesture capture needs. Also how TV
+// mode starts listening. Returns false if capture was wanted and didn't start.
 window.restartCapture = async () => {
+  if (audio.mode() === 'file') return true;
+  // In normal mode, only restart something that was already listening.
+  if (!tv && audio.mode() !== 'loopback' && $('restart').hidden) return true;
   try {
     await audio.startLoopback(requestRestart);
     showPlaying();
-  } catch {
-    $('restart').hidden = false;
-    $('restart-button').focus();
+    return true;
+  } catch (error) {
+    console.warn(`Capture failed: ${error.message}`);
+    if (!tv) {
+      $('restart').hidden = false;
+      $('restart-button').focus();
+    }
+    return false;
   }
 };
 
-let deviceTimer;
 navigator.mediaDevices.addEventListener('devicechange', () => {
-  clearTimeout(deviceTimer);
-  deviceTimer = setTimeout(() => {
-    if (audio.mode() === 'loopback') requestRestart();
-  }, 1000);
+  if (tv || audio.mode() === 'loopback') requestRestart('device change');
 });
 
 if (!isWindows) {
@@ -68,6 +75,7 @@ $('file').addEventListener('change', (event) => {
   event.target.value = '';
 });
 (isWindows ? $('listen') : $('open')).focus();
+if (tv) $('start').hidden = true; // no clicks in TV mode
 
 addEventListener('dragover', (event) => event.preventDefault());
 addEventListener('drop', (event) => {
@@ -75,17 +83,12 @@ addEventListener('drop', (event) => {
   openFile(event.dataTransfer.files[0]);
 });
 
-function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen();
-}
-
-addEventListener('dblclick', toggleFullscreen);
+// The window goes fullscreen, not the page. Esc is handled by the main process.
+addEventListener('dblclick', window.sofa.toggleFullscreen);
 addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
   const key = event.key.toLowerCase();
-  if (key === 'f') toggleFullscreen();
-  else if (key === 'escape' && document.fullscreenElement) document.exitFullscreen();
+  if (key === 'f') window.sofa.toggleFullscreen();
   else if (key === 'd') $('overlay').hidden = !$('overlay').hidden;
   else if (!$('start').hidden) moveFocus(key, event);
   else if (!$('restart').hidden) return;
@@ -178,13 +181,21 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-let last = performance.now();
+const slowest = createSlowest();
+const now = () => performance.now() / 1000;
+let status = { screen: '-', restarts: '-' };
+let last = null; // time of the previous frame, null after a break
 let fps = 60;
+let drawing = true;
+
 function frame(time) {
+  if (!drawing) return;
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, Math.max(0.001, (time - last) / 1000));
+  const elapsed = last === null ? 1000 / 60 : time - last;
   last = time;
+  const dt = Math.min(0.1, Math.max(0.001, elapsed / 1000));
   fps += (1 / dt - fps) * 0.05;
+  slowest.add(elapsed, now());
 
   const sound = audio.read(dt);
   try {
@@ -197,15 +208,19 @@ function frame(time) {
   if (!$('overlay').hidden) {
     const bar = (v) => '#'.repeat(Math.round(Math.min(1, v) * 20));
     $('overlay').textContent = [
-      `fps    ${fps.toFixed(0)}`,
-      `mode   ${audio.mode() ?? 'none'}`,
-      `visual ${visual.name}`,
-      `preset ${visual.label?.() ?? '-'}`,
-      `render ${renderWidth} x ${renderHeight}`,
-      `window ${audio.windowMs()?.toFixed(0) ?? '-'} ms`,
-      `tracks ${audio.describeTracks()}`,
+      `fps     ${fps.toFixed(0)}`,
+      `screen  ${status.screen}`,
+      `slowest ${slowest.read(now()).toFixed(0)} ms in 10 s`,
+      `running ${(now() / 60).toFixed(0)} min`,
+      `mode    ${audio.mode() ?? 'none'}`,
+      `visual  ${visual.name}`,
+      `preset  ${visual.label?.() ?? '-'}`,
+      `render  ${renderWidth} x ${renderHeight}`,
+      `window  ${audio.windowMs()?.toFixed(0) ?? '-'} ms`,
+      `tracks  ${audio.describeTracks()}`,
+      `restart ${status.restarts}`,
       ...['level', 'bass', 'mid', 'treble', 'beat'].map(
-        (name) => `${name.padEnd(6)} ${bar(sound?.[name] ?? 0)}`,
+        (name) => `${name.padEnd(7)} ${bar(sound?.[name] ?? 0)}`,
       ),
       ...(visualError ? [visualError] : []),
       ...(butterchurn?.problems() ?? []).map((problem) => `skipped ${problem}`),
@@ -213,3 +228,20 @@ function frame(time) {
   }
 }
 requestAnimationFrame(frame);
+// The time a window spends minimised is not a slow frame.
+document.addEventListener('visibilitychange', () => (last = null));
+
+// Listens for long silence a few times a second, whether or not anything is being drawn.
+const idle = createIdle(window.sofa.silenceSeconds);
+setInterval(async () => {
+  // A playing file never fades, and neither does the start screen.
+  const listening = audio.mode() === 'loopback' || (tv && audio.mode() === null);
+  const { fade, stopped } = idle(listening && audio.isSilent(), now());
+  $('black').style.opacity = fade;
+  if (drawing === stopped) {
+    drawing = !stopped;
+    last = null;
+    if (drawing) requestAnimationFrame(frame);
+  }
+  if (!$('overlay').hidden) status = await window.sofa.status();
+}, 250);
