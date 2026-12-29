@@ -1,8 +1,7 @@
 import * as audio from './audio.js';
+import { createRibbons } from './visuals/ribbons.js';
 
 const $ = (id) => document.getElementById(id);
-const canvas = $('canvas');
-const draw2d = canvas.getContext('2d');
 const isWindows = navigator.userAgent.includes('Windows');
 
 function showPlaying() {
@@ -99,23 +98,23 @@ function wakeCursor() {
 addEventListener('mousemove', wakeCursor);
 wakeCursor();
 
+const visual = createRibbons($('ribbons'));
+const SILENCE = { bass: 0, mid: 0, treble: 0, level: 0, beat: 0, silent: true };
+
+// Render at no more than 1080p and let the screen scale it up.
+let renderWidth = 0;
+let renderHeight = 0;
 function resize() {
-  canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
-  canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
+  const width = innerWidth * devicePixelRatio;
+  const height = innerHeight * devicePixelRatio;
+  if (!width || !height) return; // minimised
+  const scale = Math.min(1, 1920 / width, 1080 / height);
+  renderWidth = Math.round(width * scale);
+  renderHeight = Math.round(height * scale);
+  visual.resize(renderWidth, renderHeight);
 }
 addEventListener('resize', resize);
 resize();
-
-// Placeholder visual until 1b.
-function drawBars({ bands, beat, silent }, time) {
-  const slot = canvas.width / bands.length;
-  bands.forEach((value, i) => {
-    const idle = silent ? 0.01 * (1 + Math.sin(time / 900 + i / 4)) : 0;
-    const height = Math.max(2, Math.min(1, value + idle) * canvas.height * 0.8);
-    draw2d.fillStyle = `hsl(${(i / bands.length) * 320} 100% ${50 + beat * 10}%)`;
-    draw2d.fillRect(i * slot, canvas.height - height, slot * 0.8, height);
-  });
-}
 
 let last = performance.now();
 let fps = 60;
@@ -125,15 +124,17 @@ function frame(time) {
   last = time;
   fps += (1 / dt - fps) * 0.05;
 
-  draw2d.clearRect(0, 0, canvas.width, canvas.height);
   const sound = audio.read(dt);
-  if (sound) drawBars(sound, time);
+  visual.draw(sound ?? SILENCE, dt);
 
   if (!$('overlay').hidden) {
     const bar = (v) => '#'.repeat(Math.round(Math.min(1, v) * 20));
     $('overlay').textContent = [
       `fps    ${fps.toFixed(0)}`,
       `mode   ${audio.mode() ?? 'none'}`,
+      `visual ${visual.name}`,
+      `render ${renderWidth} x ${renderHeight}`,
+      `window ${audio.windowMs()?.toFixed(0) ?? '-'} ms`,
       `tracks ${audio.describeTracks()}`,
       ...['level', 'bass', 'mid', 'treble', 'beat'].map(
         (name) => `${name.padEnd(6)} ${bar(sound?.[name] ?? 0)}`,

@@ -1,7 +1,7 @@
 // The one audio module for both modes. Audio is analysed and discarded.
 import { createAnalysis } from './analysis.js';
 
-const FFT_SIZE = 4096;
+const FFT_SIZE = 2048; // about 43 ms of audio; longer looks laggy
 
 let current = null; // { mode, context, analyser, ... }
 
@@ -68,6 +68,11 @@ export async function startLoopback(onEnded) {
 
 export function mode() {
   return current?.mode ?? null;
+}
+
+// How much audio each analysis looks at.
+export function windowMs() {
+  return current ? (current.analyser.fftSize / current.context.sampleRate) * 1000 : null;
 }
 
 export function read(dt) {

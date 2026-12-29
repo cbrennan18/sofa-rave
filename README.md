@@ -3,7 +3,7 @@
 An offline music visualiser for a Windows 11 media PC. It draws to whatever the PC is playing,
 or to an audio file you open. Nothing is recorded or sent anywhere.
 
-This is an early build: the visual is a placeholder.
+The visual so far is Ribbons.
 
 ## Using it
 

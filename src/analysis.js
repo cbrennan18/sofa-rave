@@ -2,7 +2,8 @@
 
 const SILENCE_RMS = 0.001; // about -60 dBFS
 const PEAK_HALF_LIFE = 8; // seconds
-const PEAK_FLOOR = 0.01; // never normalise against less than this, so noise stays small
+const LEVEL_FLOOR = 0.01; // never normalise against less than this, so noise stays small
+const BAND_FLOOR = 0.003; // the same for FFT magnitudes, which run lower than samples
 
 export function bandRanges(count, sampleRate, fftSize, minHz = 30, maxHz = 16000) {
   const hzPerBin = sampleRate / fftSize;
@@ -25,12 +26,8 @@ export function smooth(previous, target, dt, attack = 0.02, decay = 0.25) {
   return previous + (target - previous) * (1 - Math.exp(-dt / tau));
 }
 
-export function rollingPeak(peak, value, dt) {
-  return Math.max(value, peak * 0.5 ** (dt / PEAK_HALF_LIFE), PEAK_FLOOR);
-}
-
-function mean(values) {
-  return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : 0;
+export function rollingPeak(peak, value, dt, floor) {
+  return Math.max(value, peak * 0.5 ** (dt / PEAK_HALF_LIFE), floor);
 }
 
 export function createAnalysis({ bandCount = 48, sampleRate, fftSize }) {
@@ -40,10 +37,15 @@ export function createAnalysis({ bandCount = 48, sampleRate, fftSize }) {
     groups[centreHz < 250 ? 'bass' : centreHz < 4000 ? 'mid' : 'treble'].push(i);
   });
 
+  const amplitude = new Float32Array(bandCount);
   const raw = new Float32Array(bandCount);
   const bands = new Float32Array(bandCount);
-  let bandPeak = PEAK_FLOOR;
-  let levelPeak = PEAK_FLOOR;
+  // Bass, mid and treble are each measured against their own recent peak,
+  // so a loud voice or synth can't hide the kick drum.
+  const peaks = { bass: BAND_FLOOR, mid: BAND_FLOOR, treble: BAND_FLOOR };
+  const strength = { bass: 0, mid: 0, treble: 0 };
+  let bandPeak = BAND_FLOOR;
+  let levelPeak = LEVEL_FLOOR;
   let level = 0;
   let bassAverage = 0;
   let bassBefore = 0;
@@ -58,36 +60,36 @@ export function createAnalysis({ bandCount = 48, sampleRate, fftSize }) {
     ranges.forEach(({ start, end, centreHz }, i) => {
       let max = 0;
       for (let bin = start; bin < end; bin++) max = Math.max(max, 10 ** (spectrumDb[bin] / 20));
-      // Music has less energy higher up; tilt so treble is still visible.
-      raw[i] = silent ? 0 : max * Math.sqrt(centreHz / 1000);
+      amplitude[i] = silent ? 0 : max;
+      // Music has less energy higher up; tilt so treble bands are still visible.
+      raw[i] = amplitude[i] * Math.sqrt(centreHz / 1000);
     });
 
-    bandPeak = rollingPeak(bandPeak, Math.max(...raw), dt);
-    levelPeak = rollingPeak(levelPeak, rms, dt);
+    bandPeak = rollingPeak(bandPeak, Math.max(...raw), dt, BAND_FLOOR);
+    levelPeak = rollingPeak(levelPeak, rms, dt, LEVEL_FLOOR);
     for (let i = 0; i < bandCount; i++) bands[i] = smooth(bands[i], raw[i] / bandPeak, dt);
     level = smooth(level, silent ? 0 : rms / levelPeak, dt);
 
-    // A beat is bass rising sharply, well above its recent average.
-    const bassNow = Math.max(0, ...groups.bass.map((i) => raw[i] / bandPeak));
+    const now = {};
+    for (const [name, members] of Object.entries(groups)) {
+      const loudest = Math.max(0, ...members.map((i) => amplitude[i]));
+      peaks[name] = rollingPeak(peaks[name], loudest, dt, BAND_FLOOR);
+      now[name] = loudest / peaks[name];
+      strength[name] = smooth(strength[name], now[name], dt);
+    }
+
+    // A beat is bass rising sharply, well above its recent average. It jumps to 1 on the
+    // frame it is detected and only the fall is smoothed.
     sinceBeat += dt;
     beat *= Math.exp(-dt / 0.15);
-    const rising = bassNow > bassBefore * 1.15;
-    bassBefore = bassNow;
-    if (rising && bassNow > 0.3 && bassNow > bassAverage * 1.4 && sinceBeat > 0.25) {
+    const rising = now.bass > bassBefore * 1.15;
+    bassBefore = now.bass;
+    if (rising && now.bass > 0.3 && now.bass > bassAverage * 1.4 && sinceBeat > 0.25) {
       beat = 1;
       sinceBeat = 0;
     }
-    bassAverage = smooth(bassAverage, bassNow, dt, 0.4, 0.4);
+    bassAverage = smooth(bassAverage, now.bass, dt, 0.4, 0.4);
 
-    return {
-      waveform,
-      bands,
-      bass: mean(groups.bass.map((i) => bands[i])),
-      mid: mean(groups.mid.map((i) => bands[i])),
-      treble: mean(groups.treble.map((i) => bands[i])),
-      level,
-      beat,
-      silent,
-    };
+    return { waveform, bands, ...strength, level, beat, silent };
   };
 }

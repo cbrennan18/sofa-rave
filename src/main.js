@@ -12,6 +12,8 @@ const FILES = {
   '/app.js': 'text/javascript',
   '/audio.js': 'text/javascript',
   '/analysis.js': 'text/javascript',
+  '/palette.js': 'text/javascript',
+  '/visuals/ribbons.js': 'text/javascript',
 };
 
 const CSP = [
