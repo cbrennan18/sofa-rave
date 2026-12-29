@@ -1,7 +1,7 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, Menu, protocol, session } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { isAllowedPermission, isAllowedUrl } from './request-filter.js';
+import { CSP, isAllowedPermission, isAllowedUrl } from './request-filter.js';
 
 const ORIGIN = 'app://sofa';
 
@@ -14,17 +14,11 @@ const FILES = {
   '/analysis.js': 'text/javascript',
   '/palette.js': 'text/javascript',
   '/visuals/ribbons.js': 'text/javascript',
+  '/visuals/butterchurn.js': 'text/javascript',
+  '/visuals/playlist.js': 'text/javascript',
+  '/vendor/butterchurn.min.js': 'text/javascript',
+  '/vendor/presets.js': 'text/javascript',
 };
-
-const CSP = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "media-src blob:",
-  "base-uri 'none'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-].join('; ');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true } },

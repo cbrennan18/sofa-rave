@@ -87,7 +87,23 @@ addEventListener('keydown', (event) => {
   if (key === 'f') toggleFullscreen();
   else if (key === 'escape' && document.fullscreenElement) document.exitFullscreen();
   else if (key === 'd') $('overlay').hidden = !$('overlay').hidden;
+  else if (!$('start').hidden) moveFocus(key, event);
+  else if (!$('restart').hidden) return;
+  else if (['v', 'arrowup', 'arrowdown'].includes(key)) switchVisual();
+  else if (key === 'n' || key === 'arrowright') changePreset('next');
+  else if (key === 'arrowleft') changePreset('previous');
 });
+
+// For a TV remote: Up and Down move between the start screen's buttons.
+function moveFocus(key, event) {
+  const direction = { arrowup: -1, arrowdown: 1 }[key];
+  if (!direction) return;
+  event.preventDefault();
+  const buttons = [$('listen'), $('open')].filter((button) => !button.disabled);
+  const at = buttons.indexOf(document.activeElement);
+  const to = at < 0 ? 0 : Math.min(buttons.length - 1, Math.max(0, at + direction));
+  buttons[to].focus();
+}
 
 let cursorTimer;
 function wakeCursor() {
@@ -98,7 +114,52 @@ function wakeCursor() {
 addEventListener('mousemove', wakeCursor);
 wakeCursor();
 
-const visual = createRibbons($('ribbons'));
+const ribbons = createRibbons($('ribbons'));
+let butterchurn = null; // loaded the first time it is shown
+let loading = false;
+let visual = ribbons;
+let visualError = '';
+
+function show(next) {
+  visual = next;
+  $('ribbons').hidden = visual !== ribbons;
+  $('milkdrop').hidden = visual === ribbons;
+}
+
+// Back to Ribbons, saying why in the debug overlay.
+function fail(error) {
+  console.error(error);
+  visualError = `Butterchurn: ${error.message}`;
+  butterchurn = null;
+  show(ribbons);
+}
+
+async function switchVisual() {
+  if (visual !== ribbons) return show(ribbons);
+  if (loading) return;
+  loading = true;
+  try {
+    if (!butterchurn) {
+      const { createButterchurn } = await import('./visuals/butterchurn.js');
+      butterchurn = await createButterchurn($('milkdrop'));
+      butterchurn.resize(renderWidth, renderHeight);
+    }
+    visualError = '';
+    show(butterchurn);
+  } catch (error) {
+    fail(error);
+  } finally {
+    loading = false;
+  }
+}
+
+function changePreset(direction) {
+  try {
+    visual[direction]?.();
+  } catch (error) {
+    fail(error);
+  }
+}
 const SILENCE = { bass: 0, mid: 0, treble: 0, level: 0, beat: 0, silent: true };
 
 // Render at no more than 1080p and let the screen scale it up.
@@ -111,7 +172,8 @@ function resize() {
   const scale = Math.min(1, 1920 / width, 1080 / height);
   renderWidth = Math.round(width * scale);
   renderHeight = Math.round(height * scale);
-  visual.resize(renderWidth, renderHeight);
+  ribbons.resize(renderWidth, renderHeight);
+  butterchurn?.resize(renderWidth, renderHeight);
 }
 addEventListener('resize', resize);
 resize();
@@ -125,7 +187,12 @@ function frame(time) {
   fps += (1 / dt - fps) * 0.05;
 
   const sound = audio.read(dt);
-  visual.draw(sound ?? SILENCE, dt);
+  try {
+    visual.draw(sound ?? SILENCE, dt, audio.samples());
+  } catch (error) {
+    if (visual === ribbons) throw error;
+    fail(error);
+  }
 
   if (!$('overlay').hidden) {
     const bar = (v) => '#'.repeat(Math.round(Math.min(1, v) * 20));
@@ -133,12 +200,15 @@ function frame(time) {
       `fps    ${fps.toFixed(0)}`,
       `mode   ${audio.mode() ?? 'none'}`,
       `visual ${visual.name}`,
+      `preset ${visual.label?.() ?? '-'}`,
       `render ${renderWidth} x ${renderHeight}`,
       `window ${audio.windowMs()?.toFixed(0) ?? '-'} ms`,
       `tracks ${audio.describeTracks()}`,
       ...['level', 'bass', 'mid', 'treble', 'beat'].map(
         (name) => `${name.padEnd(6)} ${bar(sound?.[name] ?? 0)}`,
       ),
+      ...(visualError ? [visualError] : []),
+      ...(butterchurn?.problems() ?? []).map((problem) => `skipped ${problem}`),
     ].join('\n');
   }
 }

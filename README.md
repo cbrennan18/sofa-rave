@@ -3,7 +3,11 @@
 An offline music visualiser for a Windows 11 media PC. It draws to whatever the PC is playing,
 or to an audio file you open. Nothing is recorded or sent anywhere.
 
-The visual so far is Ribbons.
+There are two visuals: Ribbons, and Butterchurn with 29 MilkDrop presets (see
+[CREDITS.md](CREDITS.md)).
+
+**Warning:** this app shows flashing images and fast-moving patterns, which can trigger
+seizures in people with photosensitive epilepsy. Stop if anyone feels unwell.
 
 ## Using it
 
@@ -15,6 +19,12 @@ The visual so far is Ribbons.
 | F or double-click | Fullscreen |
 | Esc | Leave fullscreen |
 | D | Debug overlay |
+| V, Up or Down | Switch visual |
+| N or Right | Next preset |
+| Left | Previous preset |
+
+Butterchurn changes preset every 30 seconds. On the start screen, Up and Down move between
+the buttons.
 
 ## Getting the Windows .exe
 

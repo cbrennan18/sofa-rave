@@ -9,13 +9,15 @@
   "main": "src/main.js",
   "scripts": {
     "dev": "electron .",
-    "test": "node --test"
+    "test": "node --test",
+    "presets": "node scripts/convert-presets.js"
   },
   "build": {
     "appId": "com.sofarave.app",
     "electronLanguages": ["en-US"],
     "files": [
       "src/**",
+      "!src/vendor/butterchurnPresetsMinimal.min.js",
       "package.json"
     ],
     "directories": {
