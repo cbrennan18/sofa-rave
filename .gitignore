@@ -1,4 +1,6 @@
 design/
+judge/all-presets.js
+*.tmp
 node_modules/
 dist/
 out/

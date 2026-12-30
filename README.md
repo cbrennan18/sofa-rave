@@ -3,7 +3,7 @@
 An offline music visualiser for a Windows 11 media PC. It draws to whatever the PC is playing,
 or to an audio file you open. Nothing is recorded or sent anywhere.
 
-There are two visuals: Ribbons, and Butterchurn with 29 MilkDrop presets (see
+There are two visuals: Ribbons, and Butterchurn with MilkDrop presets (see
 [CREDITS.md](CREDITS.md)).
 
 **Warning:** this app shows flashing images and fast-moving patterns, which can trigger
@@ -64,3 +64,6 @@ Needs Node 22.12 or later.
     npm test
 
 The first `npm run dev` downloads Electron.
+
+To choose which presets ship, run `npm run judge` (K keeps, X bins, U undoes; answers are
+saved in `presets-judged.json`), then `npm run presets` and commit the result.

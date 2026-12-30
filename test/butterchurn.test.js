@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { keptPresets } from '../scripts/convert-presets.js';
 import * as audio from '../src/audio.js';
 import { CSP } from '../src/request-filter.js';
 import presets from '../src/vendor/presets.js';
@@ -8,7 +9,7 @@ import { createPlaylist } from '../src/visuals/playlist.js';
 const isFunctionOrEmpty = (value) => typeof value === 'function' || value === '';
 
 test('every converted preset has real functions', () => {
-  assert.equal(Object.keys(presets).length, 29);
+  assert.ok(Object.keys(presets).length > 0);
   for (const [name, preset] of Object.entries(presets)) {
     assert.equal(typeof preset.init_eqs, 'function', name);
     assert.equal(typeof preset.frame_eqs, 'function', name);
@@ -56,4 +57,9 @@ test('the playlist plays everything once, goes back, and drops failures', () => 
   }
   for (let i = 0; i < 3; i++) playlist.remove();
   assert.equal(playlist.current(), undefined);
+});
+
+test('only kept presets reach the app', () => {
+  const judged = [{ name: 'a', keep: true }, { name: 'b', keep: false }, { name: 'gone', keep: true }];
+  assert.deepEqual(keptPresets({ a: 1, b: 2, c: 3 }, judged), { a: 1 });
 });

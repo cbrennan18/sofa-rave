@@ -10,14 +10,14 @@
   "scripts": {
     "dev": "electron .",
     "test": "node --test",
-    "presets": "node scripts/convert-presets.js"
+    "presets": "node scripts/convert-presets.js",
+    "judge": "node scripts/convert-presets.js --all && electron judge/main.js"
   },
   "build": {
     "appId": "com.sofarave.app",
     "electronLanguages": ["en-US"],
     "files": [
       "src/**",
-      "!src/vendor/butterchurnPresetsMinimal.min.js",
       "package.json"
     ],
     "directories": {
