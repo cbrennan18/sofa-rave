@@ -22,5 +22,20 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: SofaRave-windows
-          path: release/SofaRave-*.exe
+          path: release/SofaRave.exe
           if-no-files-found: error
+
+  # Only for v* tags, and the only job that can write to the repository.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: SofaRave-windows
+      - run: gh release create "$GITHUB_REF_NAME" SofaRave.exe --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

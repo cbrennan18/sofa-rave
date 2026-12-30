@@ -11,6 +11,7 @@
     "dev": "electron .",
     "test": "node --test",
     "presets": "node scripts/convert-presets.js",
+    "site": "node scripts/site.js --serve",
     "judge": "node scripts/convert-presets.js --all && electron judge/main.js"
   },
   "build": {
@@ -32,7 +33,7 @@
       ]
     },
     "portable": {
-      "artifactName": "SofaRave-${version}.exe",
+      "artifactName": "SofaRave.exe",
       "unpackDirName": "SofaRave"
     }
   },
