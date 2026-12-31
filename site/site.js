@@ -1,6 +1,6 @@
 // The page. The picture and the sound analysis are the app's own files.
 import { createAnalysis } from './analysis.js';
-import { PALETTE } from './palette.js';
+import { moods, STOPS } from './palette.js';
 import { createRibbons } from './visuals/ribbons.js';
 import { createDemo } from './demo.js';
 
@@ -116,6 +116,12 @@ function resize() {
 new ResizeObserver(resize).observe(stage);
 resize();
 
+// The sofa's outline drifts through the mood's colours.
+function glow(t) {
+  const c = moods.colours, i = Math.floor(t) % STOPS, j = (i + 1) % STOPS, f = t % 1;
+  return `rgb(${[0, 1, 2].map((k) => Math.round(255 * (c[i * 3 + k] * (1 - f) + c[j * 3 + k] * f)))})`;
+}
+
 let onScreen = true, last = performance.now(), drawn = 0, nod = 0;
 new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(stage);
 function frame(now) {
@@ -131,7 +137,7 @@ function frame(now) {
     sound = update(spectrum, waveform, dt);
   }
   ribbons.draw(sound, dt);
-  $('sofa').style.setProperty('--glow', PALETTE[Math.floor(now / 7000) % PALETTE.length]);
+  $('sofa').style.setProperty('--glow', glow(now / 7000));
   nod = Math.max(sound.beat, nod * Math.exp(-dt / 0.15));
   if (!still) $('head').style.transform = `translateY(${nod * 7}px)`;
 }

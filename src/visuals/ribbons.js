@@ -2,7 +2,7 @@
 //
 // A visual is: create(canvas) -> { name, resize(width, height), draw(sound, dt) }
 // draw is only called while the visual is showing.
-import { PALETTE, paletteRgb } from '../palette.js';
+import { moods, STOPS } from '../palette.js';
 
 // ---- Tuning ---------------------------------------------------------------------------
 // Distances are in half screen heights: 1.0 is from the middle of the screen to the top.
@@ -11,28 +11,28 @@ export const TUNING = {
   spread: 0.55, // how far above and below the middle their resting places reach
   wander: 0.22, // how far those resting places slowly roam (also guards against burn-in)
 
-  width: 0.04, // thickness in silence
+  width: 0.06, // thickness in silence
   bassWidth: 0.06, // extra thickness at full bass
   wave: 0.16, // height of the waves
   bassSwell: 1.1, // how much bass makes the waves taller (1 = twice as tall)
 
-  drift: 0.35, // flow speed with no music
-  midDrift: 1.1, // extra flow speed at full mids
+  drift: 0.2, // flow speed with no music
+  midDrift: 0.4, // extra flow speed at full mids
 
-  shimmer: 0.014, // size of the fine ripple at full treble
+  shimmer: 0.004, // size of the fine ripple at full treble
 
-  beatPush: 0.28, // how far a beat shoves ribbons outwards (0.28 = 28% further from centre)
-  beatWidth: 0.025, // extra thickness on a beat
-  beatSpeed: 1.6, // extra flow speed on a beat
+  beatPush: 0.08, // how far a beat shoves ribbons outwards (0.08 = 8% further from centre)
+  beatWidth: 0.012, // extra thickness on a beat
+  beatSpeed: 0.4, // extra flow speed on a beat
   beatFall: 0.18, // seconds for the shove to die away
 
-  trail: 0.45, // seconds for a trail to fade to about a third
+  trail: 0.9, // seconds for a trail to fade to about a third
   zoom: 0.12, // how fast trails drift outwards, per second
   bleed: 0.55, // how much trail colours run into each other, 0 to 1
   blackCut: 0.0015, // taken off every step, so trails end in true black
 
-  hueSeconds: 70, // time for the colours to go once round the palette
-  saturation: 0.85, // how much white is taken out of overlaps, 0 to 1
+  hueSeconds: 70, // time for the colours to go once round the mood
+  saturation: 0.35, // how much white is taken out of overlaps, 0 to 1
   quietBrightness: 0.45, // brightness when nothing is playing
 };
 // ---------------------------------------------------------------------------------------
@@ -83,14 +83,14 @@ void main() {
 
 const RIBBON_FRAGMENT = `#version 300 es
 precision highp float;
-uniform vec3 stops[${PALETTE.length}];
+uniform vec3 stops[${STOPS}];
 uniform float hue, phase, brightness;
 in float side, along;
 out vec4 colour;
 vec3 palette(float t) {
-  float x = fract(t) * ${PALETTE.length}.0;
+  float x = fract(t) * ${STOPS}.0;
   int i = int(x);
-  return mix(stops[i], stops[(i + 1) % ${PALETTE.length}], fract(x));
+  return mix(stops[i], stops[(i + 1) % ${STOPS}], fract(x));
 }
 void main() {
   float d = abs(side);
@@ -160,8 +160,6 @@ export function createRibbons(canvas) {
     gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-    ribbon.use();
-    gl.uniform3fv(ribbon.at('stops'), paletteRgb());
   }
 
   function createTarget() {
@@ -246,6 +244,7 @@ export function createRibbons(canvas) {
     ribbon.use();
     gl.bindVertexArray(ribbonArray);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.uniform3fv(ribbon.at('stops'), moods.colours);
     gl.uniform1f(ribbon.at('phase'), phase);
     gl.uniform1f(ribbon.at('brightness'), presence);
     for (let i = 0; i < T.ribbons; i++) {
@@ -275,6 +274,7 @@ export function createRibbons(canvas) {
     },
     draw(sound, dt) {
       if (gl.isContextLost() || !targets.length) return;
+      moods.advance(dt);
       let steps;
       [steps, carry] = fixedSteps(carry, dt);
       // The beat is applied once, on the first step, however many steps this frame takes.

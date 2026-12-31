@@ -1,5 +1,6 @@
 import * as audio from './audio.js';
 import { createIdle, createSlowest } from './idle.js';
+import { moods } from './palette.js';
 import { createRibbons } from './visuals/ribbons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -92,6 +93,7 @@ addEventListener('keydown', (event) => {
   else if (key === 'd') $('overlay').hidden = !$('overlay').hidden;
   else if (!$('start').hidden) moveFocus(key, event);
   else if (!$('restart').hidden) return;
+  else if (key === 'm') moods.next();
   else if (['v', 'arrowup', 'arrowdown'].includes(key)) switchVisual();
   else if (key === 'n' || key === 'arrowright') changePreset('next');
   else if (key === 'arrowleft') changePreset('previous');

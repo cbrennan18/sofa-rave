@@ -20,10 +20,12 @@ seizures in people with photosensitive epilepsy. Stop if anyone feels unwell.
 | Esc | Leave fullscreen. In TV mode, a second press quits |
 | D | Debug overlay |
 | V, Up or Down | Switch visual |
+| M | Next colour mood (Ribbons) |
 | N or Right | Next preset |
 | Left | Previous preset |
 
-Butterchurn changes preset every 30 seconds. On the start screen, Up and Down move between
+Ribbons is coloured by four moods, Dusk, Harbour, Ember and Aurora, each taking about five
+minutes and melting into the next. Butterchurn changes preset every 30 seconds. On the start screen, Up and Down move between
 the buttons.
 
 The screen stays on while the window is showing. After 10 minutes of silence the picture
