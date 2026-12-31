@@ -7,6 +7,10 @@ browser and links to the download. Plan and stages: `design/sofa-rave-plan.md` (
 The feel is soothing: few colours at once, close together, changing slowly. No flashing,
 spinning or jumps in our own visuals.
 
+Ribbons is the default visual. The Marina (`src/visuals/marina/`) is a steady ride whose pace never changes.
+Music moves things gently where they stand, in time, never as a wave down the path. It is painted
+in code, with no image files.
+
 ## Hard rules
 
 1. The app is offline at runtime: no network requests, sign-in, telemetry, updater, remote

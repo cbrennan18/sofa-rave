@@ -22,6 +22,14 @@ const FILES = {
   '/analysis.js': 'text/javascript',
   '/palette.js': 'text/javascript',
   '/idle.js': 'text/javascript',
+  '/visuals/marina/art.js': 'text/javascript',
+  '/visuals/marina/colours.js': 'text/javascript',
+  '/visuals/marina/helpers.js': 'text/javascript',
+  '/visuals/marina/landmarks.js': 'text/javascript',
+  '/visuals/marina/loop.js': 'text/javascript',
+  '/visuals/marina/marina.js': 'text/javascript',
+  '/visuals/marina/shaders.js': 'text/javascript',
+  '/visuals/marina/tempo.js': 'text/javascript',
   '/visuals/ribbons.js': 'text/javascript',
   '/visuals/butterchurn.js': 'text/javascript',
   '/visuals/playlist.js': 'text/javascript',
@@ -165,6 +173,8 @@ else {
   });
   app.whenReady().then(() => {
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+    // macOS ignores the window's icon, so running from source would show Electron's.
+    if (!app.isPackaged) app.dock?.setIcon(fileURLToPath(new URL('../build/icon.png', import.meta.url)));
     protocol.handle('app', serve);
     lockDown(session.defaultSession);
     createWindow();

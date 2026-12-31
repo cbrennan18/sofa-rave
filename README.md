@@ -3,8 +3,8 @@
 An offline music visualiser for a Windows 11 media PC. It draws to whatever the PC is playing,
 or to an audio file you open. Nothing is recorded or sent anywhere.
 
-There are two visuals: Ribbons, and Butterchurn with MilkDrop presets (see
-[CREDITS.md](CREDITS.md)).
+There are three visuals: Ribbons, which shows at launch; The Marina, a ride along the river in
+Cork; and Butterchurn with MilkDrop presets (see [CREDITS.md](CREDITS.md)).
 
 **Warning:** this app shows flashing images and fast-moving patterns, which can trigger
 seizures in people with photosensitive epilepsy. Stop if anyone feels unwell.
@@ -19,12 +19,14 @@ seizures in people with photosensitive epilepsy. Stop if anyone feels unwell.
 | F, double-click or the maximise button | Fullscreen |
 | Esc | Leave fullscreen. In TV mode, a second press quits |
 | D | Debug overlay |
-| V, Up or Down | Switch visual |
-| M | Next colour mood (Ribbons) |
-| N or Right | Next preset |
-| Left | Previous preset |
+| Left or Right | Previous or next visual, or preset in Butterchurn |
+| Down | Butterchurn |
+| Up | Back from Butterchurn to the visual you left |
+| M | Next season (The Marina) or colour mood (Ribbons) |
+| N | Next time of day (The Marina) |
 
-Ribbons is coloured by four moods, Dusk, Harbour, Ember and Aurora, each taking about five
+The Marina goes from morning to night in 12 minutes and changes season each day. Rain and wind come
+and go. Ribbons is coloured by four moods, Dusk, Harbour, Ember and Aurora, each taking about five
 minutes and melting into the next. Butterchurn changes preset every 30 seconds. On the start
 screen, Up and Down move between the buttons.
 

@@ -93,10 +93,12 @@ addEventListener('keydown', (event) => {
   else if (key === 'd') $('overlay').hidden = !$('overlay').hidden;
   else if (!$('start').hidden) moveFocus(key, event);
   else if (!$('restart').hidden) return;
-  else if (key === 'm') moods.next();
-  else if (['v', 'arrowup', 'arrowdown'].includes(key)) switchVisual();
-  else if (key === 'n' || key === 'arrowright') changePreset('next');
-  else if (key === 'arrowleft') changePreset('previous');
+  else if (key === 'm') current.m?.(visual);
+  else if (key === 'n') current.n?.(visual);
+  else if (key === 'arrowleft') step(-1);
+  else if (key === 'arrowright') step(1);
+  else if (key === 'arrowdown' && current !== BUTTERCHURN) go(BUTTERCHURN);
+  else if (key === 'arrowup' && current === BUTTERCHURN) go(OURS[ours]);
 });
 
 // For a TV remote: Up and Down move between the start screen's buttons.
@@ -119,50 +121,89 @@ function wakeCursor() {
 addEventListener('mousemove', wakeCursor);
 wakeCursor();
 
-const ribbons = createRibbons($('ribbons'));
-let butterchurn = null; // loaded the first time it is shown
+// The visuals. load gives the function that creates one on a canvas, and is called the first
+// time it is shown. m and n are what those keys do.
+const OURS = [
+  { name: 'Ribbons', load: () => createRibbons, m: () => moods.next() },
+  {
+    name: 'The Marina',
+    load: async () => (await import('./visuals/marina/marina.js')).createMarina,
+    m: (marina) => marina.season(),
+    n: (marina) => marina.next(),
+  },
+];
+const BUTTERCHURN = {
+  name: 'Butterchurn',
+  load: async () => (await import('./visuals/butterchurn.js')).createButterchurn,
+};
+
+function newCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.hidden = true;
+  $('start').before(canvas);
+  return canvas;
+}
+
+const made = new Map(); // entry -> { canvas, visual }, for those shown so far
+let current; // the entry on screen
+let visual; // and its visual
+let ours = 0; // where we are on our own row
 let loading = false;
-let visual = ribbons;
 let visualError = '';
 
-function show(next) {
-  visual = next;
-  $('ribbons').hidden = visual !== ribbons;
-  $('milkdrop').hidden = visual === ribbons;
+function show(entry) {
+  current = entry;
+  visual = made.get(entry).visual;
+  if (OURS.includes(entry)) ours = OURS.indexOf(entry);
+  for (const [other, { canvas }] of made) canvas.hidden = other !== entry;
 }
 
-// Back to Ribbons, saying why in the debug overlay.
-function fail(error) {
-  console.error(error);
-  visualError = `Butterchurn: ${error.message}`;
-  butterchurn = null;
-  show(ribbons);
-}
+// Ribbons is there from the start, and is what any other visual falls back to.
+const ribbonsCanvas = newCanvas();
+made.set(OURS[0], { canvas: ribbonsCanvas, visual: createRibbons(ribbonsCanvas) });
+show(OURS[0]);
 
-async function switchVisual() {
-  if (visual !== ribbons) return show(ribbons);
+async function go(entry) {
   if (loading) return;
   loading = true;
   try {
-    if (!butterchurn) {
-      const { createButterchurn } = await import('./visuals/butterchurn.js');
-      butterchurn = await createButterchurn($('milkdrop'));
-      butterchurn.resize(renderWidth, renderHeight);
+    if (!made.has(entry)) {
+      const create = await entry.load();
+      const canvas = newCanvas();
+      try {
+        const created = await create(canvas);
+        created.resize(renderWidth, renderHeight);
+        made.set(entry, { canvas, visual: created });
+      } catch (error) {
+        canvas.remove();
+        throw error;
+      }
     }
     visualError = '';
-    show(butterchurn);
+    show(entry);
   } catch (error) {
-    fail(error);
+    fail(entry, error);
   } finally {
     loading = false;
   }
 }
 
-function changePreset(direction) {
+// Back to Ribbons, saying why in the debug overlay.
+function fail(entry, error) {
+  console.error(error);
+  visualError = `${entry.name}: ${error.message}`;
+  made.get(entry)?.canvas.remove();
+  made.delete(entry);
+  show(OURS[0]);
+}
+
+// Left and right: the preset on Butterchurn, the visual on our row.
+function step(direction) {
+  if (current !== BUTTERCHURN) return go(OURS[(ours + direction + OURS.length) % OURS.length]);
   try {
-    visual[direction]?.();
+    visual[direction > 0 ? 'next' : 'previous']();
   } catch (error) {
-    fail(error);
+    fail(current, error);
   }
 }
 const SILENCE = { bass: 0, mid: 0, treble: 0, level: 0, beat: 0, silent: true };
@@ -177,8 +218,7 @@ function resize() {
   const scale = Math.min(1, 1920 / width, 1080 / height);
   renderWidth = Math.round(width * scale);
   renderHeight = Math.round(height * scale);
-  ribbons.resize(renderWidth, renderHeight);
-  butterchurn?.resize(renderWidth, renderHeight);
+  for (const { visual } of made.values()) visual.resize(renderWidth, renderHeight);
 }
 addEventListener('resize', resize);
 resize();
@@ -203,8 +243,8 @@ function frame(time) {
   try {
     visual.draw(sound ?? SILENCE, dt, audio.samples());
   } catch (error) {
-    if (visual === ribbons) throw error;
-    fail(error);
+    if (current === OURS[0]) throw error;
+    fail(current, error);
   }
 
   if (!$('overlay').hidden) {
@@ -216,7 +256,7 @@ function frame(time) {
       `running ${(now() / 60).toFixed(0)} min`,
       `mode    ${audio.mode() ?? 'none'}`,
       `visual  ${visual.name}`,
-      `preset  ${visual.label?.() ?? '-'}`,
+      `showing ${visual.label?.() ?? '-'}`,
       `render  ${renderWidth} x ${renderHeight}`,
       `window  ${audio.windowMs()?.toFixed(0) ?? '-'} ms`,
       `tracks  ${audio.describeTracks()}`,
@@ -225,7 +265,7 @@ function frame(time) {
         (name) => `${name.padEnd(7)} ${bar(sound?.[name] ?? 0)}`,
       ),
       ...(visualError ? [visualError] : []),
-      ...(butterchurn?.problems() ?? []).map((problem) => `skipped ${problem}`),
+      ...(made.get(BUTTERCHURN)?.visual.problems() ?? []).map((problem) => `skipped ${problem}`),
     ].join('\n');
   }
 }
