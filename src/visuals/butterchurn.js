@@ -4,7 +4,8 @@
 // cannot connect anything to the speakers and doesn't care when capture restarts.
 import { createPlaylist } from './playlist.js';
 
-const BLEND = 2.7; // seconds of cross-fade
+const BLEND = 6; // seconds of cross-fade, on screen
+const SPEED = 0.6; // how fast presets move, 1 is as they were made
 const CHANGE_EVERY = 30; // seconds on screen
 
 function loadScript(src) {
@@ -60,7 +61,7 @@ export async function createButterchurn(canvas) {
   function change(direction) {
     if (!visualizer || lost) return;
     playlist.step(direction);
-    load(BLEND, direction);
+    load(BLEND * SPEED, direction); // Butterchurn times the fade on the slowed clock
   }
 
   function create() {
@@ -96,7 +97,7 @@ export async function createButterchurn(canvas) {
       shown += dt;
       if (shown >= CHANGE_EVERY) change(1);
       try {
-        visualizer.render({ audioLevels: samples, elapsedTime: dt });
+        visualizer.render({ audioLevels: samples, elapsedTime: dt * SPEED });
       } catch (error) {
         skip(error, 1);
         load(0);
