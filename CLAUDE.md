@@ -36,3 +36,4 @@ time by `scripts/site.js`. No forked copies. Use relative paths: it is served at
 - `npm run judge`, then `npm run presets`: choose which presets ship
 
 Pushing `main` publishes the site; pushing a `v*` tag releases the .exe. Never commit or push; I do that.
+Never add a Co-Authored-By line to commit messages.

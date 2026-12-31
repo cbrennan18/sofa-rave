@@ -1,7 +1,7 @@
 {
   "name": "sofa-rave",
   "productName": "Sofa Rave",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Offline music visualiser for a Windows media PC",
   "author": "Sofa Rave",
   "private": true,
@@ -19,6 +19,7 @@
     "electronLanguages": ["en-US"],
     "files": [
       "src/**",
+      "build/icon.png",
       "package.json"
     ],
     "directories": {

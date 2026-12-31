@@ -21,6 +21,7 @@ if (process.argv.includes('--serve')) {
     '.js': 'text/javascript; charset=utf-8',
     '.woff2': 'font/woff2',
     '.jpg': 'image/jpeg',
+    '.png': 'image/png',
     '.txt': 'text/plain; charset=utf-8',
   };
   const folder = fileURLToPath(out);

@@ -96,6 +96,7 @@ function createWindow() {
     height: 720,
     ...(tv && { fullscreen: true }),
     backgroundColor: '#000000',
+    icon: fileURLToPath(new URL('../build/icon.png', import.meta.url)),
     title: 'Sofa Rave',
     webPreferences: {
       preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
